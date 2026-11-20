@@ -1,9 +1,9 @@
 # Industrial Surface Defect Detection and Pixel-Level Segmentation: Final Project Report
 
-**Author:** Derek  
+**Author:** Divyansh Verma
 **Course:** Deep Learning & Generative AI Project  
 **Competition:** Industrial Surface Defect Detection (Kaggle)  
-**Date:** November 2026  
+**Date:** 19 November 2026  
 
 ---
 
