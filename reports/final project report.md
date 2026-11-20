@@ -104,38 +104,7 @@ Comparing 3-channel grayscale replication against single-channel RGB weight fold
 
 All three final architectures were trained independently on the exact same near-duplicate-grouped validation split ($9{,}207$ train / $2{,}186$ val), using single-GPU PyTorch Automatic Mixed Precision (FP16 forward passes with FP32 loss accumulation), EMA weight tracking, 4-view TTA (identity, horizontal flip, vertical flip, both flips), and independent WandB runs under project `defect-segmentation`.
 
-### 5.1 Model 1 (Pretrained Transfer-Learning Model): Presence-Gated U-Net with EfficientNet-B3 Encoder
-
-*(Builds on my earlier ResNet-34 U-Net experiments from Progress Report 1 and fulfills the Pretrained Model requirement.)*
-
-* **Architecture:** A U-Net encoder-decoder (Ronneberger et al., 2015) equipped with an ImageNet-pretrained EfficientNet-B3 backbone (Tan & Le, 2019; $13{,}160{,}288$ parameters, automatic ResNet-34 fallback via segmentation_models_pytorch). An auxiliary presence head (`GlobalAvgPool -> Dropout(0.2) -> Linear(4)`) branches from the deepest encoder bottleneck to predict image-level defect presence probabilities alongside the 4-channel segmentation mask.
-* **Salient Points:** EfficientNet-B3 leverages compound-scaled mobile inverted bottleneck blocks (MBConv) with built-in Squeeze-and-Excitation (SE) channel attention, delivering richer multi-scale texture features than ResNet-34 ($24.43\text{M}$ parameters) at nearly half the parameter count and fast (~30 min) single-T4 training. The presence head decouples image-level detection from pixel localization, matching the asymmetric competition metric.
-* **Fine-Tuning Strategy:** End-to-end fine-tuning of all layers for $20$ epochs with AdamW ($\text{lr} = 5 \times 10^{-4}$, weight decay $10^{-2}$), OneCycleLR ($10\%$ warmup), batch size $16$, $3.0\times$ oversampling of defect_a/b, and EMA decay $0.999$. Checkpoints are selected strictly by validation Official Score.
-* **Loss Function:** Combines data-weighted pixel BCE, present-only batch Dice (computed solely on classes present in the batch to prevent rare-class collapse), and image-level presence BCE:
-$$\mathcal{L}_{\text{M1}} = \mathcal{L}_{\text{BCE}}(S, Y; w_c) + \frac{\sum_{c=1}^{4} \mathbb{I}(Y_c > 0)\,\mathcal{L}_{\text{Dice}}(S_c, Y_c)}{\max\!\left(1, \sum_{c=1}^{4} \mathbb{I}(Y_c > 0)\right)} + 0.5\,\mathcal{L}_{\text{BCE}}(C, y_{\text{cls}})$$
-* **Mixed-Precision Efficiency:** FP16 autocast with GradScaler halves GPU memory consumption with zero degradation in mask fidelity.
-
-Architectural Diagram (Model 1 — Pretrained Presence-Gated U-Net):
-
-    Input (1 x 128 x 800)
-            |
-            v
-    [EfficientNet-B3 Encoder (1-ch folded RGB stem + MBConv SE stages)]
-            |                                       |
-            | (5-level multi-scale skips)           | (Deepest bottleneck)
-            v                                       v
-    [U-Net 5-Stage Decoder]               [GAP -> Dropout(0.2) -> Linear(4)]
-            |                                       |
-            v                                       v
-    1x1 Conv Mask Logits                  Presence Logits C (4)
-      P (4 x 128 x 800)                             |
-            \                                       /
-             +---> [Per-Class Presence Gate & Area Filter] ---> Final Masks
-                   (P > t_seg) AND (C >= t_cls) AND (Area >= min_area)
-
----
-
-### 5.2 Model 2 (Custom Deep Learning Model Built From Scratch): ScratchUNet
+### 5.2 Model 1 (Custom Deep Learning Model Built From Scratch): ScratchUNet
 
 *(Fulfills the Custom From-Scratch Deep Learning Model requirement.)*
 
@@ -170,6 +139,38 @@ Architectural Diagram (Model 2 — Custom ScratchUNet):
          |                      v
          |               1x1 Conv -> Bilinear Upsample (4 x 128 x 800)
          +--------------------> [Per-Class Decision Gate] ---> Final Masks
+
+---
+
+
+### 5.1 Model 2 (Pretrained Transfer-Learning Model): Presence-Gated U-Net with EfficientNet-B3 Encoder
+
+*(Builds on my earlier ResNet-34 U-Net experiments from Progress Report 1 and fulfills the Pretrained Model requirement.)*
+
+* **Architecture:** A U-Net encoder-decoder (Ronneberger et al., 2015) equipped with an ImageNet-pretrained EfficientNet-B3 backbone (Tan & Le, 2019; $13{,}160{,}288$ parameters, automatic ResNet-34 fallback via segmentation_models_pytorch). An auxiliary presence head (`GlobalAvgPool -> Dropout(0.2) -> Linear(4)`) branches from the deepest encoder bottleneck to predict image-level defect presence probabilities alongside the 4-channel segmentation mask.
+* **Salient Points:** EfficientNet-B3 leverages compound-scaled mobile inverted bottleneck blocks (MBConv) with built-in Squeeze-and-Excitation (SE) channel attention, delivering richer multi-scale texture features than ResNet-34 ($24.43\text{M}$ parameters) at nearly half the parameter count and fast (~30 min) single-T4 training. The presence head decouples image-level detection from pixel localization, matching the asymmetric competition metric.
+* **Fine-Tuning Strategy:** End-to-end fine-tuning of all layers for $20$ epochs with AdamW ($\text{lr} = 5 \times 10^{-4}$, weight decay $10^{-2}$), OneCycleLR ($10\%$ warmup), batch size $16$, $3.0\times$ oversampling of defect_a/b, and EMA decay $0.999$. Checkpoints are selected strictly by validation Official Score.
+* **Loss Function:** Combines data-weighted pixel BCE, present-only batch Dice (computed solely on classes present in the batch to prevent rare-class collapse), and image-level presence BCE:
+$$\mathcal{L}_{\text{M1}} = \mathcal{L}_{\text{BCE}}(S, Y; w_c) + \frac{\sum_{c=1}^{4} \mathbb{I}(Y_c > 0)\,\mathcal{L}_{\text{Dice}}(S_c, Y_c)}{\max\!\left(1, \sum_{c=1}^{4} \mathbb{I}(Y_c > 0)\right)} + 0.5\,\mathcal{L}_{\text{BCE}}(C, y_{\text{cls}})$$
+* **Mixed-Precision Efficiency:** FP16 autocast with GradScaler halves GPU memory consumption with zero degradation in mask fidelity.
+
+Architectural Diagram (Model 1 — Pretrained Presence-Gated U-Net):
+
+    Input (1 x 128 x 800)
+            |
+            v
+    [EfficientNet-B3 Encoder (1-ch folded RGB stem + MBConv SE stages)]
+            |                                       |
+            | (5-level multi-scale skips)           | (Deepest bottleneck)
+            v                                       v
+    [U-Net 5-Stage Decoder]               [GAP -> Dropout(0.2) -> Linear(4)]
+            |                                       |
+            v                                       v
+    1x1 Conv Mask Logits                  Presence Logits C (4)
+      P (4 x 128 x 800)                             |
+            \                                       /
+             +---> [Per-Class Presence Gate & Area Filter] ---> Final Masks
+                   (P > t_seg) AND (C >= t_cls) AND (Area >= min_area)
 
 ---
 
