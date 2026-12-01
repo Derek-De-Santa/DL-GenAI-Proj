@@ -36,10 +36,6 @@ Near-duplicate images. To check whether a random validation split would be fair,
 
 Validation split. To avoid this, I link images whose similarity is above a threshold into groups and never split a group between training and validation. The threshold starts at 0.98 and is raised until no group holds more than 2% of the images. At 0.98 the largest group has 323 images, which is too large, and at 0.99 it has 86, which is accepted and gives 10,982 groups. A stratified group split keeps the mix of defect combinations balanced and gives 9,207 training images and 2,186 validation images. The median similarity from validation to training is 0.884, closer to the test value of 0.855 than a random split would give, but still slightly higher. This remaining difference is one possible reason why validation scores are higher than leaderboard scores.
 
----
-
-## Dataset Description
-The dataset comprises $11{,}393$ labeled training images ($45{,}572$ image-class rows in train.csv) and $3{,}000$ unlabeled test images ($12{,}000$ prediction rows in sample_submission.csv). Every image is a $128 \times 800$ grayscale strip ($102{,}400$ pixels). Annotations provide image_id, defect_type, and mask_rle, where blank or missing RLE entries indicate that the corresponding defect category is absent.
 
 
 ---
