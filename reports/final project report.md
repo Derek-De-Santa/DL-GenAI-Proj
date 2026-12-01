@@ -21,7 +21,12 @@ The goal of this project is to build three different models for this task and co
 
 ## EXPLORATORY DATA ANALYSIS
 
-Dataset. The training set has 11,393 grayscale images of size 128 x 800 pixels, with pixel-level annotations stored as column-major run length encoding. The test set has 3,000 images without annotations. A submission needs one prediction for every combination of image and defect type, which gives 12,000 rows.
+Dataset
+- The training set has 11,393 images and 45,572 rows (one per image and class). About 84% of image-class pairs are empty.
+- Images per class: defect\_c 4,100, defect\_d 1,707, defect\_a 1,081 and defect\_b 313 (2.75%).
+- 1,198 images contain more than one class. After decoding the masks I found zero overlapping pixels, so the classes are spatially exclusive.
+- I checked the RLE decoding: the longest run ends at pixel 102,395 (canvas size 102,400), and the decoded pixel total matches the RLE length total (10,072,778).
+- Cohen's d between each defect and its local background is 0.32 (a), 0.53 (b), 0.37 (c) and -0.05 (d). defect\_d is almost the same brightness as its background, so intensity thresholding cannot find it and texture features are needed.
 
 Class balance. In the validation split, 84% of image-class pairs have no defect. The classes also differ strongly in size. Their share of all training pixels is 0.066% for defect_a, 0.019% for defect_b, 1.953% for defect_c and 1.029% for defect_d. So defect_a and defect_b are both rare and very small, while defect_c and defect_d cover much more area. The four classes never overlap at the pixel level, so each pixel belongs to at most one defect type. defect_d has almost the same brightness as its background, which makes it hard to see even though it covers a large area.
 
